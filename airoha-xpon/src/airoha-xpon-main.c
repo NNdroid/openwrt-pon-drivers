@@ -695,10 +695,12 @@ static void airoha_xpon_link_work(struct work_struct *work)
 	    READ_ONCE(auto_reopen))
 		reopen = airoha_xpon_epon_request_reopen(xpon, &reopen_delay);
 
-	/* IRQ queues Deactivate; link_work commits the plain MAC reset under state_lock. */
 	if (!airoha_xpon_mode_is_epon(xpon->active_mode)) {
-		if (atomic_xchg(&xpon->mac_restart_pending, 0))
-			airoha_xpon_xgpon_restart_mac(xpon, "OLT Deactivate");
+		int restart = atomic_xchg(&xpon->mac_restart_pending, 0);
+
+		if (restart)
+			airoha_xpon_xgpon_restart_mac(xpon, restart == AIROHA_XPON_RESTART_MBI_OVERRUN ?
+				"RX MBI overrun" : "OLT Deactivate");
 		if (atomic_xchg(&xpon->data_path_retry_pending, 0))
 			airoha_xpon_retry_data_paths(xpon);
 	}
